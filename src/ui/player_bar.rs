@@ -942,7 +942,7 @@ fn transport(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, region:
 
 /// What the right of the bar always holds, in points: the volume slider and
 /// its button, the devices, queue and lyrics buttons, and the gaps.
-const EXTRAS_WIDTH: f32 = 92.0 + 4.0 * (18.0 + theme::ICON_BUTTON_PAD) + 4.0 * 6.0 + 4.0;
+const EXTRAS_WIDTH: f32 = 92.0 + 5.0 * (18.0 + theme::ICON_BUTTON_PAD) + 5.0 * 6.0 + 4.0;
 
 /// Whether the full screen button has room beside the rest, keeping clear of
 /// the transport, with `room` points to the right of it.
@@ -1101,6 +1101,31 @@ fn extras(app: &mut App, ui: &mut egui::Ui, now: Option<&NowPlaying>, transport_
     .clicked()
     {
         app.actions.push(Action::ToggleLyricsPanel);
+    }
+    // Cuts: lit while the playing song has a clip.
+    let clipped = now.is_some_and(|now| app.cuts.active_for(&now.uri));
+    if theme::icon_button(
+        ui,
+        Icon::Scissors,
+        18.0,
+        if app.cuts.open || clipped {
+            palette.accent
+        } else {
+            palette.secondary
+        },
+        palette.text,
+        "Cuts: play just part of this song",
+    )
+    .clicked()
+    {
+        if app.cuts.open {
+            app.cuts.open = false;
+        } else if let Some(now) = now.filter(|now| !now.is_episode && !now.resuming) {
+            app.cuts
+                .edit(&now.uri, &now.title, &now.subtitle, now.duration_ms);
+        } else {
+            app.cuts.open = true;
+        }
     }
     // The Listening activity button is the first to go in a narrow window,
     // so it never crowds the transport.

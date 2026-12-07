@@ -424,6 +424,8 @@ struct Immersive {
 
 pub struct App {
     pub dirs: AppDirs,
+    /// Saved clips and the Cuts window. See [`crate::cuts`].
+    pub cuts: crate::cuts::Cuts,
     pub(crate) storage_usage: crate::storage::Usage,
     pub(crate) clearing_audio_cache: bool,
     pub settings: Settings,
@@ -1222,6 +1224,7 @@ impl App {
         // settings beside it until migration binds that password in the store.
         settings.proxy_password_legacy |= dirs.proxy_secret_file().try_exists().unwrap_or(true);
         let plays = crate::history::History::load(&dirs.history_file());
+        let cuts = crate::cuts::Cuts::load(&dirs.cuts_file());
         let tap = crate::vis::AudioTap::new();
         let eq = crate::eq::shared();
         if let Ok(mut shared) = eq.lock() {
@@ -1314,6 +1317,7 @@ impl App {
             storage_usage: crate::storage::Usage::default(),
             clearing_audio_cache: false,
             dirs,
+            cuts,
             settings,
             applied_proxy,
             applied_proxy_preferences,
@@ -15489,6 +15493,47 @@ impl App {
         }
     }
 
+    /// Cuts: jump to a clip's start and move on at its end, then save any
+    /// change to the clips. See [`crate::cuts`].
+    fn run_cuts(&mut self, ctx: &egui::Context) {
+        if let Some(now) = self.now_playing_live() {
+            let step = if now.is_episode {
+                None
+            } else {
+                self.cuts
+                    .check(&now.uri, now.position_ms, now.playing, now.loading)
+            };
+            match step {
+                Some(crate::cuts::Step::Seek(position)) => self.seek(position),
+                Some(crate::cuts::Step::Next) => {
+                    self.actions.push(Action::Next);
+                    ctx.request_repaint();
+                }
+                Some(crate::cuts::Step::Pause(position)) => {
+                    if now.playing {
+                        self.actions.push(Action::TogglePlay);
+                    }
+                    self.actions.push(Action::Seek(position));
+                    ctx.request_repaint();
+                }
+                None => {}
+            }
+            if let Some(wait) = self.cuts.wake_in(&now.uri, now.position_ms, now.playing) {
+                ctx.request_repaint_after(wait);
+            }
+        }
+        if self.cuts.dirty && !self.offline {
+            self.cuts.dirty = false;
+            if let Some(text) = self.cuts.encode() {
+                self.files.write(
+                    &self.dirs.cuts_file(),
+                    text,
+                    fastframe_file::Access::Default,
+                );
+            }
+        }
+    }
+
     /// Keeps the current track in the window and taskbar title (#94).
     fn sync_window_title(&mut self, ctx: &egui::Context) {
         let title = match self.now_playing().filter(|now| now.playing) {
@@ -15569,6 +15614,7 @@ impl App {
             self.winamp.playlist_scroll = offset;
         }
         self.refresh_frame_now();
+        self.run_cuts(ctx);
         self.sync_media_controls(ctx);
 
         if !self.toasts.is_empty() {

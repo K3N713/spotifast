@@ -1353,6 +1353,26 @@ fn item_menu_at(
                     track: Box::new(track.clone()),
                 });
             }
+            let clipped = app.cuts.clips.contains_key(&uri);
+            if menu_item(
+                ui,
+                &palette,
+                Some(Icon::Scissors),
+                if clipped {
+                    "Edit clip (Cuts)"
+                } else {
+                    "Set clip (Cuts)"
+                },
+            ) {
+                let artists = track
+                    .artists
+                    .iter()
+                    .map(|artist| artist.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                app.cuts
+                    .edit(&uri, &track.name, &artists, track.duration_ms);
+            }
             let artists: Vec<&ArtistRef> = track
                 .artists
                 .iter()

@@ -510,6 +510,7 @@ fastframe_icons::icons! {
         Refresh => lucide "refresh-cw",
         Repeat => "repeat",
         Repeat1 => "repeat-1",
+        Scissors => "scissors",
         Search => lucide "search",
         Settings => lucide "settings",
         Shrink => "shrink",

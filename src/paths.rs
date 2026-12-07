@@ -140,6 +140,11 @@ impl AppDirs {
         self.config.join("settings.json")
     }
 
+    /// Saved Cuts clips. See [`crate::cuts`].
+    pub fn cuts_file(&self) -> PathBuf {
+        self.config.join("cuts.json")
+    }
+
     /// Winamp skins the listener has added, as `.wsz` files or folders.
     pub fn skins_dir(&self) -> PathBuf {
         self.config.join("skins")
